@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en" data-direction="1" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spot OS design</title>
+<!-- The app's real tokens and base styles. Component rules below mirror src/components/ui. -->
+<link rel="stylesheet" href="../../../src/styles/direction-1.css">
+<style>
+/* direction-1.css points at /fonts, which only resolves in the running app. */
+@font-face { font-family: "Projekt Blackbird"; src: url(../../../public/fonts/ProjektBlackbird-Regular.woff2) format("woff2"); font-weight: 400; }
+@font-face { font-family: "Red Hat Text"; src: url(../../../public/fonts/RedHatText-Regular.woff2) format("woff2"); font-weight: 400; }
+@font-face { font-family: "Red Hat Text"; src: url(../../../public/fonts/RedHatText-Medium.woff2) format("woff2"); font-weight: 500; }
+@font-face { font-family: "Red Hat Text"; src: url(../../../public/fonts/RedHatText-SemiBold.woff2) format("woff2"); font-weight: 600; }
+@font-face { font-family: "Red Hat Text"; src: url(../../../public/fonts/RedHatText-Bold.woff2) format("woff2"); font-weight: 700; }
+:root { --font-sans: var(--dir-font-sans, system-ui); --font-mono: var(--dir-font-mono, monospace); }
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, h3, p, ul, ol, table { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button, input { font: inherit; color: inherit; border: 0; background: none; padding: 0; }
+button { cursor: pointer; text-align: left; }
+h1, h2, h3 { font-size: inherit; font-weight: inherit; }
+svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; width: 16px; height: 16px; flex: none; }
+.missing { padding: 12px 20px; background: #fdebec; color: #32302c; font: 14px/1.5 system-ui; }
+:root[data-direction="1"] .t2 { color: var(--text-2); } :root[data-direction="1"] .t3 { color: var(--text-3); }
+
+/* Shell */
+.app { display: flex; height: 100dvh; overflow: hidden; }
+.side { width: 240px; flex: none; background: var(--bg-sidebar); border-right: 1px solid var(--border); padding: 8px; overflow-y: auto; }
+.brand { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px; font-weight: 600; }
+.mark { width: 24px; height: 24px; object-fit: contain; filter: brightness(0); } [data-theme="dark"] .mark { filter: brightness(0) invert(.85); }
+.nav { display: flex; align-items: center; height: 30px; padding: 0 8px; border-radius: 6px; color: var(--text-2); text-decoration: none; transition: background-color 100ms; }
+.nav:hover { background: var(--bg-hover); }
+.nav.on { background: var(--bg-active); color: var(--text); font-weight: 500; }
+.side .label { margin: 20px 0 0; height: 24px; padding: 0 8px; }
+.col { flex: 1; min-width: 0; overflow-y: auto; scroll-behavior: smooth; }
+.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px 6px 20px; background: color-mix(in srgb, var(--bg) 95%, transparent); backdrop-filter: blur(4px); }
+.top .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+main { padding: 32px 80px 96px; }
+section { scroll-margin-top: 60px; margin-top: 56px; }
+section > h2 { font-size: 16px; font-weight: 500; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+section > p { margin-top: 8px; font-size: 13px; color: var(--text-2); max-width: 68ch; }
+h1.title { font-size: 40px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
+.desc { margin-top: 6px; font-size: 15px; color: var(--text-2); max-width: 64ch; }
+.label { display: flex; align-items: center; gap: 6px; height: 24px; margin: 24px 0 8px; font-size: 12px; font-weight: 500; color: var(--text-2); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 8px 40px; align-items: start; }
+
+/* Colour */
+.sw { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.sw b { display: block; height: 48px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--border); }
+.sw span { display: block; margin-top: 6px; font-size: 13px; }
+.sw small { display: block; font-size: 12px; color: var(--text-2); }
+
+/* Type */
+.type > div { display: grid; grid-template-columns: 170px 1fr; gap: 16px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.type > div > span:first-child { font-size: 12px; color: var(--text-2); }
+
+/* Controls */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 6px; font-size: 13px; font-weight: 500; white-space: nowrap; transition: background-color 100ms, color 100ms; }
+.btn.md { height: 32px; padding: 0 12px; font-size: 14px; }
+.primary { background: var(--accent); color: #fff; box-shadow: inset 0 0 0 1px rgba(15,15,15,.1), 0 1px 2px rgba(15,15,15,.1); }
+.primary:hover { background: var(--accent-hover); }
+.secondary { background: var(--bg); box-shadow: inset 0 0 0 1px var(--border-strong); } .secondary:hover { background: var(--bg-hover); }
+.ghost { color: var(--text-2); } .ghost:hover { background: var(--bg-hover); color: var(--text); }
+.danger { color: var(--danger); box-shadow: inset 0 0 0 1px rgba(235,87,87,.5); } .danger:hover { background: var(--danger-soft); }
+.solid-danger { background: var(--danger); color: #fff; } .solid-danger:hover { background: color-mix(in srgb, var(--danger) 85%, black); }
+.textact { height: 32px; color: var(--accent); font-size: 14px; } .textact:hover { background: var(--accent-soft); }
+.btn:disabled { opacity: .4; pointer-events: none; }
+.icon { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; color: var(--text-2); transition: background-color 100ms; }
+.icon.md { width: 28px; height: 28px; } .icon:hover { background: var(--bg-hover); color: var(--text); }
+.input { width: 100%; height: 32px; padding: 0 10px; border-radius: 6px; font-size: 14px; background: var(--bg-input); box-shadow: inset 0 0 0 1px var(--border-strong); }
+:root[data-direction="1"] .input:focus, .input.focus { outline: none; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px var(--accent-soft); }
+input::placeholder { color: var(--text-3); opacity: 1; }
+.check { width: 16px; height: 16px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--text-3); }
+.check svg { display: none; width: 12px; height: 12px; stroke-width: 3.6; }
+.check[aria-checked="true"] { background: var(--accent); color: #fff; box-shadow: none; } .check[aria-checked="true"] svg { display: block; }
+.toggle { width: 26px; height: 14px; padding: 2px; border-radius: 99px; background: rgba(135,131,120,.3); transition: background-color 150ms; }
+.toggle i { display: block; width: 10px; height: 10px; border-radius: 99px; background: #fff; transition: transform 150ms; }
+.toggle[aria-checked="true"] { background: var(--accent); } .toggle[aria-checked="true"] i { transform: translateX(12px); }
+
+/* Tags and people */
+.tag, .status { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 3px; font-size: 12.5px; line-height: 20px; color: var(--tag-text); white-space: nowrap; }
+.status { gap: 6px; padding: 0 8px 0 6px; border-radius: 99px; }
+.dot { width: 8px; height: 8px; border-radius: 99px; flex: none; }
+.av { width: 20px; height: 20px; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 500; color: var(--tag-text); flex: none; }
+.av.lg { width: 28px; height: 28px; font-size: 13px; } .av.none { border: 1px dashed var(--border-strong); }
+.stack { display: inline-flex; } .stack .av { box-shadow: 0 0 0 2px var(--bg); } .stack .av + .av { margin-left: -6px; }
+.person { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Floating */
+.pop { border-radius: 6px; background: var(--bg-elevated); box-shadow: var(--shadow-menu); overflow: hidden; }
+.menu { width: 240px; padding: 4px; }
+.item { display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 8px; border-radius: 6px; font-size: 14px; } .item:hover { background: var(--bg-hover); }
+.item > svg:first-child { color: var(--text-2); } .item .hint { margin-left: auto; font-size: 12px; color: var(--text-3); } .item svg.end { margin-left: auto; }
+.item.red, .item.red > svg:first-child { color: var(--danger); }
+.menu .ml { padding: 6px 8px 4px; font-size: 12px; font-weight: 500; color: var(--text-2); }
+.menu hr { border: 0; height: 1px; margin: 4px -4px; background: var(--border); }
+.dialog { width: 420px; max-width: 100%; border-radius: 12px; background: var(--bg-elevated); box-shadow: var(--shadow-menu); overflow: hidden; }
+.dialog header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 4px; font-size: 16px; font-weight: 600; }
+.dialog .body { padding: 12px 20px 16px; color: var(--text-2); } .dialog footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); }
+.toast { display: inline-flex; align-items: flex-start; gap: 10px; max-width: 420px; padding: 10px 14px; border-radius: 8px; background: #2f2f2f; color: #fff; font-size: 13px; box-shadow: var(--shadow-menu); }
+.toast b { display: block; font-weight: 500; } .toast span { opacity: .65; } .toast svg { margin-top: 2px; } .toast .act { color: #7cb7ff; font-weight: 500; margin-left: 4px; }
+#live { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 100; }
+.back { position: fixed; inset: 0; z-index: 40; display: flex; justify-content: center; align-items: flex-start; padding: 12vh 16px 0; background: rgba(15,15,15,.6); }
+[hidden] { display: none !important; }
+
+/* Tabs, table, board */
+.tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; } .tabs button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 99px; color: var(--text-2); flex: none; } .tabs button:hover { background: var(--bg-hover); }
+.tabs [aria-selected="true"] { background: var(--bg-active); color: var(--text); font-weight: 500; }
+.under { display: flex; gap: 16px; border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; } .under button { position: relative; height: 36px; color: var(--text-2); flex: none; } .under button:hover { color: var(--text); }
+.under [aria-selected="true"] { color: var(--text); font-weight: 500; } .under [aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; border-radius: 99px; background: var(--text); }
+.scroll { overflow-x: auto; }
+table.db { width: 100%; min-width: 680px; border-collapse: collapse; } .db th { height: 32px; padding: 0 8px; font-size: 13px; font-weight: 400; text-align: left; color: var(--text-2); border-block: 1px solid var(--border); } .db th span { display: flex; align-items: center; gap: 6px; } .db th svg { width: 14px; height: 14px; }
+.db td { height: 36px; padding: 0 8px; border-bottom: 1px solid var(--border); } .db td + td, .db th + th { border-left: 1px solid var(--border); } .db tbody tr:hover { background: var(--bg-hover); } .db tr.sel { background: var(--accent-soft); }
+.num { font-variant-numeric: tabular-nums; }
+.board { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; align-items: flex-start; } .bcol { width: 272px; flex: none; padding: 8px; border-radius: 8px; background: var(--bg-subtle); } .bcol > header { display: flex; align-items: center; gap: 8px; height: 24px; margin-bottom: 8px; font-size: 12px; color: var(--text-3); }
+.card { padding: 10px; border-radius: 8px; background: var(--bg-elevated); box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(15,15,15,.04); transition: box-shadow 100ms; } .card + .card { margin-top: 8px; } .card:hover { box-shadow: 0 0 0 1px var(--border-strong), 0 2px 6px rgba(15,15,15,.06); }
+.card strong { display: block; font-weight: 500; line-height: 1.375; } .card div { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--text-3); }
+.drop { display: flex; align-items: center; justify-content: center; height: 56px; border: 1px dashed var(--border-strong); border-radius: 6px; font-size: 12px; color: var(--text-3); }
+
+/* Blocks */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--border); } .stats > div { background: var(--bg); padding: 14px 16px; font-size: 12px; } .stats b { display: block; margin: 4px 0; font-size: 22px; font-weight: 600; line-height: 1.25; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.bar { height: 4px; border-radius: 99px; background: var(--bg-active); overflow: hidden; } .bar i { display: block; height: 100%; border-radius: 99px; }
+.callout { display: flex; gap: 10px; padding: 14px 16px; border-radius: 6px; background: var(--callout-bg); } .callout > span { font-size: 17px; line-height: 21px; }
+.scard { padding: 20px; border-radius: 12px; box-shadow: 0 0 0 1px var(--border); } .scard h3 { font-size: 16px; font-weight: 600; } .scard h3 + p { margin: 2px 0 16px; font-size: 12.5px; color: var(--text-3); }
+.empty { padding: 40px 24px; text-align: center; } .empty > svg { margin: 0 auto 8px; color: var(--text-3); width: 20px; height: 20px; } .empty b { display: block; font-weight: 500; color: var(--text-2); } .empty p { margin: 4px 0 12px; font-size: 13px; color: var(--text-3); }
+.sk { background: var(--bg-hover); border-radius: 4px; margin-bottom: 8px; animation: pulse 2s ease-in-out infinite; } @keyframes pulse { 50% { opacity: .5; } } @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+.prop { display: grid; grid-template-columns: 140px 1fr; align-items: center; min-height: 30px; } .prop > span:first-child { display: flex; align-items: center; gap: 8px; color: var(--text-2); } .prop button { height: 30px; padding: 0 8px; border-radius: 6px; } .prop button:hover { background: var(--bg-hover); }
+kbd { font: 11px var(--font-sans); padding: 0 4px; border: 1px solid var(--border-strong); border-radius: 4px; color: var(--text-3); }
+.fab { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 99px; background: var(--accent); color: #fff; box-shadow: 0 6px 20px rgba(15,15,15,.22), 0 1px 3px rgba(15,15,15,.2); } .fab svg { width: 24px; height: 24px; }
+.rules { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; margin-top: 8px; } .rules li { padding: 8px 0; border-bottom: 1px solid var(--border); }
+#palettes { display: flex; } #palettes button { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 99px; } #palettes i { width: 14px; height: 14px; border-radius: 99px; } #palettes [aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--text-2); }
+
+@media (max-width: 1100px) { main { padding-inline: 40px; } }
+@media (max-width: 767px) { .side { display: none; } main { padding-inline: 20px; } .top { padding-left: 20px; flex-wrap: wrap; } h1.title { font-size: 32px; } .stats { grid-template-columns: 1fr 1fr; } .rules { grid-template-columns: 1fr; } .type > div { grid-template-columns: 1fr; gap: 4px; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-calendar-days" viewBox="0 0 24 24"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/></symbol>
+<symbol id="i-folder-kanban" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M8 10v4"/><path d="M12 10v2"/><path d="M16 10v6"/></symbol>
+<symbol id="i-library" viewBox="0 0 24 24"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></symbol>
+<symbol id="i-clipboard-check" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+<symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-chevrons-right" viewBox="0 0 24 24"><path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/></symbol>
+<symbol id="i-maximize-2" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/></symbol>
+<symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></symbol>
+<symbol id="i-circle-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+<symbol id="i-circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="12" r="10"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></symbol>
+<symbol id="i-table-2" viewBox="0 0 24 24"><path d="M3 9h18"/><path d="M9 3v18"/><rect x="3" y="3" width="18" height="18" rx="2"/></symbol>
+<symbol id="i-square-kanban" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 7v7"/><path d="M12 7v4"/><path d="M16 7v9"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+</defs></svg>
+<div class="missing" id="missing" hidden>The app’s stylesheet didn’t load. Open this file from inside the Spot OS repo (.claude/skills/spot-os-design).</div>
+<div class="app">
+<nav class="side" aria-label="Sections">
+  <div class="brand"><img class="mark" src="../../../public/logo.png" alt="">Spot OS design</div>
+  <div class="label">Foundations</div>
+  <a class="nav" href="#colour">Colour</a><a class="nav" href="#type">Type</a><a class="nav" href="#shape">Shape and depth</a>
+  <div class="label">Components</div>
+  <a class="nav" href="#controls">Controls</a><a class="nav" href="#tags">Tags and people</a><a class="nav" href="#floating">Menus, dialogs, toasts</a><a class="nav" href="#data">Tables and boards</a><a class="nav" href="#blocks">Page blocks</a>
+  <div class="label">Guidance</div>
+  <a class="nav" href="#rules">Do and don’t</a>
+</nav>
+<div class="col">
+<header class="top">
+  <span>Design language</span>
+  <div class="right">
+    <div id="palettes" role="group" aria-label="Palette"></div>
+    <button class="btn secondary" id="face" aria-pressed="false">Studio type</button>
+    <button class="btn secondary" id="theme" aria-pressed="false">Dark</button>
+  </div>
+</header>
+<main>
+  <h1 class="title">Spot OS design</h1>
+  <p class="desc">A calm workspace: white pages, warm ink, hairlines, one accent and very little decoration. Exact values are in design-system.md.</p>
+
+  <section id="colour"><h2>Colour</h2>
+    <p>Borders and hovers are see-through ink, so they sit well on any surface. The accent marks actions, focus, selection and today.</p>
+    <div class="label">Surfaces</div><div class="sw" data-sw="bg:Page|bg-sidebar:Sidebar|bg-subtle:Board columns, code|bg-elevated:Menus, cards|bg-hover:Hover|bg-active:Current, pressed|bg-selected:Selected"></div>
+    <div class="label">Text and lines</div><div class="sw" data-sw="text:Content|text-2:Labels|text-3:Hints, empty values|border:Hairlines|border-strong:Input outlines"></div>
+    <div class="label">Accent and meaning</div><div class="sw" data-sw="accent:Primary, focus|accent-hover:Primary hover|accent-soft:Focus ring, mentions|danger:Danger, overdue|warning:Warning|success:Good"></div>
+  </section>
+
+  <section id="type"><h2>Type</h2>
+    <p>System font. Only the page title is large; everything else stays between 11 and 16px, with a few figures at 22px.</p>
+    <div class="type">
+      <div><span>Page title, 40/700</span><span style="font-size:40px;font-weight:700;line-height:1.25;letter-spacing:-.01em">Projects</span></div>
+      <div><span>Figure, 22/600</span><span class="num" style="font-size:22px;font-weight:600;letter-spacing:-.01em">1,284</span></div>
+      <div><span>Dialog title, 16/600</span><span style="font-size:16px;font-weight:600">New project</span></div>
+      <div><span>Description, 15</span><span class="t2" style="font-size:15px">Everything the studio is working on</span></div>
+      <div><span>Body, 14</span><span>Send the second round of logo options</span></div>
+      <div><span>Small button, 13/500</span><span style="font-size:13px;font-weight:500">Add task</span></div>
+      <div><span>Section label, 12/500</span><span class="t2" style="font-size:12px;font-weight:500">Due this week</span></div>
+      <div><span>Meta, 12</span><span class="t3 num" style="font-size:12px">14 Dec, 3 files</span></div>
+    </div>
+  </section>
+
+  <section id="shape"><h2>Shape and depth</h2>
+    <p>Pages are flat. A shadow means something is floating above the page.</p>
+    <div class="label">Radius</div>
+    <div class="row" style="gap:24px"><span class="tag tag-gray">3px tag</span><span class="btn secondary">6px control</span><span class="card">8px card</span><span class="scard" style="padding:14px 18px">12px dialog, section card</span><span class="status tag-default">full, pill</span></div>
+    <div class="label">Depth</div>
+    <div class="row" style="gap:24px"><span style="padding:14px 18px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--border)">Ring</span><span class="card" style="padding:14px 18px">Board card</span><span class="pop" style="padding:14px 18px">Floating</span></div>
+  </section>
+
+  <section id="controls"><h2>Controls</h2>
+    <p>28px by default, 32px where there’s room. One primary button per view.</p>
+    <div class="label">Buttons</div>
+    <div class="row"><button class="btn primary"><svg><use href="#i-plus"/></svg>New project</button><button class="btn secondary">Share</button><button class="btn ghost">Cancel</button><button class="btn danger">Delete</button><button class="btn textact"><svg><use href="#i-plus"/></svg>New task</button><button class="btn secondary" disabled>Disabled</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn md primary">Save</button><button class="btn md secondary">Share</button><button class="icon" aria-label="More" title="More"><svg><use href="#i-ellipsis"/></svg></button><button class="icon md" aria-label="Search" title="Search"><svg><use href="#i-search"/></svg></button><span class="fab" role="img" aria-label="Quick add button"><svg><use href="#i-plus"/></svg></span></div>
+    <div class="two">
+      <div><div class="label">Inputs</div><input class="input" placeholder="Type a name…" aria-label="Empty input"><div style="height:8px"></div><input class="input focus" value="Focused" aria-label="Focused input"></div>
+      <div><div class="label">Checkbox and switch</div><div class="row" style="gap:16px"><button class="check" role="checkbox" aria-checked="false" aria-label="Off"><svg><use href="#i-check"/></svg></button><button class="check" role="checkbox" aria-checked="true" aria-label="On"><svg><use href="#i-check"/></svg></button><button class="toggle" role="switch" aria-checked="false" aria-label="Off"><i></i></button><button class="toggle" role="switch" aria-checked="true" aria-label="On"><i></i></button><kbd>⌘K</kbd></div></div>
+      <div><div class="label">Properties, edited in place</div>
+        <div class="prop"><span><svg><use href="#i-circle-dot"/></svg>Status</span><button><span class="status tag-blue"><span class="dot dot-blue"></span>Active</span></button></div>
+        <div class="prop"><span><svg><use href="#i-user"/></svg>Lead</span><button><span class="person"><span class="av tag-orange">A</span>Asha</span></button></div>
+        <div class="prop"><span><svg><use href="#i-calendar"/></svg>Due</span><button class="t3">Empty</button></div></div>
+      <div><div class="label">Tabs</div><div class="tabs" role="tablist"><button role="tab" aria-selected="true"><svg><use href="#i-table-2"/></svg>Table</button><button role="tab" aria-selected="false"><svg><use href="#i-square-kanban"/></svg>Board</button><button role="tab" aria-selected="false"><svg><use href="#i-calendar"/></svg>Calendar</button></div><div style="height:12px"></div><div class="under" role="tablist"><button role="tab" aria-selected="true">Overview</button><button role="tab" aria-selected="false">Tasks</button><button role="tab" aria-selected="false">Files</button></div></div>
+    </div>
+  </section>
+
+  <section id="tags"><h2>Tags and people</h2>
+    <p>Tags are muted. Status adds a saturated dot. Status and priority colours are fixed, so they mean the same thing on every screen.</p>
+    <div class="label">Tag colours</div><div class="row" id="tagrow"></div>
+    <div class="label">Status</div><div class="row"><span class="status tag-default"><i class="dot dot-default"></i>Todo</span><span class="status tag-blue"><i class="dot dot-blue"></i>In Progress</span><span class="status tag-red"><i class="dot dot-red"></i>Blocked</span><span class="status tag-purple"><i class="dot dot-purple"></i>Review</span><span class="status tag-green"><i class="dot dot-green"></i>Done</span><span class="status tag-gray"><i class="dot dot-gray"></i>Archived</span></div>
+    <div class="label">Priority</div><div class="row"><span class="tag tag-gray">Low</span><span class="tag tag-yellow">Medium</span><span class="tag tag-orange">High</span><span class="tag tag-red">Urgent</span></div>
+    <div class="label">People</div><div class="row" style="gap:20px"><span class="person"><span class="av tag-orange">A</span>Asha</span><span class="av lg tag-blue">BK</span><span class="stack"><span class="av tag-orange">A</span><span class="av tag-blue">B</span><span class="av tag-green">C</span></span><span class="person t3"><span class="av none"></span>Unassigned</span></div>
+  </section>
+
+  <section id="floating"><h2>Menus, dialogs, toasts</h2>
+    <p>These open with a 120ms pop and close instantly. Toasts are dark in both themes.</p>
+    <div class="two" style="margin-top:24px;row-gap:24px">
+      <div class="pop menu"><div class="ml">Project</div><button class="item"><svg><use href="#i-pencil"/></svg>Rename</button><button class="item"><svg><use href="#i-copy"/></svg>Duplicate<span class="hint">⌘D</span></button><button class="item"><svg><use href="#i-circle-dot"/></svg>Active<svg class="end"><use href="#i-check"/></svg></button><hr><button class="item red"><svg><use href="#i-x"/></svg>Delete</button></div>
+      <div class="dialog"><header>Delete this project?<button class="icon" aria-label="Close"><svg><use href="#i-x"/></svg></button></header><div class="body">Its tasks and files go too. This can’t be undone.</div><footer><button class="btn secondary">Cancel</button><button class="btn solid-danger">Delete</button></footer></div>
+    </div>
+    <div class="label">Toasts</div>
+    <div class="row"><div class="toast"><svg style="color:#6fcf97"><use href="#i-circle-check"/></svg><div><b>Project saved</b></div></div><div class="toast"><div><b>Task archived</b></div><button class="act">Undo</button></div><div class="toast"><svg style="color:#ff7369"><use href="#i-circle-alert"/></svg><div><b>Couldn’t save</b><span>Check your connection and try again.</span></div></div></div>
+    <div class="label">Try them</div><div class="row"><button class="btn secondary" id="opend">Open dialog</button><button class="btn secondary" id="opent">Show toast</button></div>
+  </section>
+
+  <section id="data"><h2>Tables and boards</h2>
+    <p>Hairline grid, 36px rows. Every value is a button that opens its editor.</p>
+    <div class="label">Table</div>
+    <div class="scroll"><table class="db"><thead><tr><th><span>Name</span></th><th><span><svg><use href="#i-circle-dot"/></svg>Status</span></th><th><span><svg><use href="#i-user"/></svg>Assignee</span></th><th><span><svg><use href="#i-calendar"/></svg>Due</span></th></tr></thead><tbody>
+      <tr><td>Moodboard for packaging</td><td><span class="status tag-blue"><i class="dot dot-blue"></i>In Progress</span></td><td><span class="person"><span class="av tag-orange">A</span>Asha</span></td><td class="num">18 Dec</td></tr>
+      <tr class="sel"><td>Type specimen</td><td><span class="status tag-purple"><i class="dot dot-purple"></i>Review</span></td><td><span class="person"><span class="av tag-blue">B</span>Bodhi</span></td><td class="num" style="color:var(--danger)">9 Dec</td></tr>
+      <tr><td>Export final logos</td><td><span class="status tag-default"><i class="dot dot-default"></i>Todo</span></td><td class="t3">Unassigned</td><td class="t3">Empty</td></tr>
+    </tbody></table></div><button class="btn textact"><svg><use href="#i-plus"/></svg>New</button>
+    <div class="label">Board</div>
+    <div class="board"><div class="bcol"><header><span class="status tag-blue"><i class="dot dot-blue"></i>In Progress</span>2</header><div class="card"><strong>Moodboard for packaging</strong><div><span class="tag tag-orange">High</span><span class="num">18 Dec</span><span class="av tag-orange" style="margin-left:auto">A</span></div></div><div class="card"><strong>Write the launch caption</strong><div><span class="num">20 Dec</span><span class="av tag-green" style="margin-left:auto">C</span></div></div></div><div class="bcol"><header><span class="status tag-purple"><i class="dot dot-purple"></i>Review</span>1</header><div class="card"><strong>Type specimen</strong><div><span class="num" style="color:var(--danger)">9 Dec</span><span class="av tag-blue" style="margin-left:auto">B</span></div></div></div><div class="bcol"><header><span class="status tag-green"><i class="dot dot-green"></i>Done</span>0</header><div class="drop">Drop here</div></div></div>
+  </section>
+
+  <section id="blocks"><h2>Page blocks</h2>
+    <div class="label">Figures</div>
+    <div class="stats"><div><span class="t2">Open tasks</span><b>24</b><span class="t3">6 due this week</span></div><div><span class="t2">Overdue</span><b style="color:var(--danger)">3</b><span class="t3">Oldest from 2 Dec</span></div><div><span class="t2">Completed</span><b style="color:var(--success)">41</b><span class="t3">This month</span></div><div><span class="t2">Active projects</span><b>7</b><span class="t3">2 in review</span></div></div>
+    <div class="two" style="margin-top:24px;gap:24px 40px">
+      <div class="scard"><h3>Project progress</h3><p>Tasks done this month</p><div class="row" style="justify-content:space-between;margin-bottom:6px"><span>Packaging</span><span class="t2 num">64%</span></div><div class="bar"><i style="width:64%;background:var(--dot-blue)"></i></div><div class="row" style="justify-content:space-between;margin:14px 0 6px"><span>Website</span><span class="t2 num">100%</span></div><div class="bar"><i style="width:100%;background:var(--dot-green)"></i></div></div>
+      <div><div class="callout"><span>💡</span><div>Pick three to five things for the month and tick them off as they happen.</div></div><div style="height:16px"></div><div class="sk" style="height:32px;width:50%"></div><div class="sk" style="height:16px;width:85%"></div><div class="sk" style="height:16px;width:70%"></div></div>
+    </div>
+    <div class="empty"><svg><use href="#i-inbox"/></svg><b>No tasks yet</b><p>Add the first one to get this project moving.</p><button class="btn secondary"><svg><use href="#i-plus"/></svg>New task</button></div>
+  </section>
+
+  <section id="rules"><h2>Do and don’t</h2>
+    <div class="rules"><div><div class="label">Do</div><ul><li>Separate things with space and hairlines</li><li>Keep to one accent and one primary button</li><li>Use muted tags with saturated dots</li><li>Let people click a value to edit it</li><li>Offer Undo in a toast</li><li>Write short, sentence-case copy</li></ul></div><div><div class="label">Don’t</div><ul><li>Put a shadow on every card</li><li>Use solid greys or Tailwind’s own colours</li><li>Build a wall of figure cards</li><li>Add illustrations, glass or gradients to the UI</li><li>Ask “are you sure?” for reversible actions</li><li>Put must-read text in the faintest grey</li></ul></div></div>
+  </section>
+</main></div></div>
+<div class="back anim-fade" id="dlg" hidden><div class="dialog anim-pop" role="dialog" aria-modal="true" aria-label="New project" style="width:520px"><header>New project<button class="icon" data-close aria-label="Close"><svg><use href="#i-x"/></svg></button></header><div class="body"><input class="input" placeholder="Type a name…" aria-label="Project name" style="color:var(--text)"></div><footer><button class="btn secondary" data-close>Cancel</button><button class="btn primary" data-close>Create project</button></footer></div></div>
+<div id="live" role="status"></div>
+<script>
+const root = document.documentElement, $ = (s) => document.querySelector(s), all = (s) => document.querySelectorAll(s);
+const css = (v) => getComputedStyle(root).getPropertyValue(v).trim();
+$("#missing").hidden = !!css("--bg");
+all("[data-sw]").forEach((el) => (el.innerHTML = el.dataset.sw.split("|").map((p) => { const [v, use] = p.split(":"); return `<div><b style="background:var(--${v})"></b><span>${use}</span><small>--${v}</small></div>`; }).join("")));
+$("#tagrow").innerHTML = ["default", "gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"].map((c) => `<span class="tag tag-${c}">${c}</span>`).join("");
+const palettes = { Default: "#2383e2", Ocean: "#0f8b8d", Forest: "#3f7d4e", Sunset: "#d4602a", Grape: "#7a4cc9", Rose: "#cc4476", Graphite: "#37352f" };
+for (const [name, c] of Object.entries(palettes)) {
+  const b = document.createElement("button"); b.title = b.ariaLabel = name; b.ariaPressed = String(name === "Default"); b.innerHTML = `<i style="background:${c}"></i>`;
+  b.onclick = () => { name === "Default" ? delete root.dataset.palette : (root.dataset.palette = name.toLowerCase()); all("#palettes button").forEach((x) => (x.ariaPressed = String(x === b))); };
+  $("#palettes").append(b);
+}
+const setTheme = (dark) => { root.dataset.theme = dark ? "dark" : "light"; $("#theme").textContent = dark ? "Light" : "Dark"; };
+setTheme(matchMedia("(prefers-color-scheme: dark)").matches);
+$("#theme").onclick = () => setTheme(root.dataset.theme !== "dark");
+$("#face").onclick = () => { const on = root.dataset.typeface === "studio"; on ? delete root.dataset.typeface : (root.dataset.typeface = "studio"); $("#face").textContent = on ? "Studio type" : "System type"; };
+$("#theme").removeAttribute("aria-pressed"); $("#face").removeAttribute("aria-pressed");
+all(".check, .toggle").forEach((b) => (b.onclick = () => (b.ariaChecked = String(b.ariaChecked !== "true"))));
+all("[role=tab]").forEach((b) => (b.onclick = () => [...b.parentElement.children].forEach((x) => (x.ariaSelected = String(x === b)))));
+const close = () => { $("#dlg").hidden = true; $("#opend").focus(); };
+$("#opend").onclick = () => { $("#dlg").hidden = false; $("#dlg input").focus(); };
+$("#dlg").onclick = (e) => { if (e.target === $("#dlg") || e.target.closest("[data-close]")) close(); };
+addEventListener("keydown", (e) => e.key === "Escape" && !$("#dlg").hidden && close());
+let timer; $("#opent").onclick = () => { clearTimeout(timer); $("#live").innerHTML = '<div class="toast anim-pop"><svg style="color:#6fcf97"><use href="#i-circle-check"/></svg><div><b>Project saved</b></div></div>'; timer = setTimeout(() => ($("#live").innerHTML = ""), 3000); };
+const links = [...all(".side .nav")], col = $(".col");
+const spy = () => { const atEnd = col.scrollTop + col.clientHeight >= col.scrollHeight - 4; let cur = links[0]; links.forEach((l) => { if ($(l.hash).getBoundingClientRect().top < 140) cur = l; }); if (atEnd) cur = links.at(-1); links.forEach((l) => l.classList.toggle("on", l === cur)); };
+col.addEventListener("scroll", spy, { passive: true }); spy();
+</script>
+</body>
+</html>

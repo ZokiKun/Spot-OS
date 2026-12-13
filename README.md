@@ -8,7 +8,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the schema, realtime desi
 
 ## Design
 
-Spot OS uses one design: the classic, Notion-style layout (sidebar, tables, properties). Its tokens live in `src/styles/direction-1.css`. The earlier explorations ("Chunks" and "Playful") are kept on the `direction-2` and `direction-3` branches.
+Spot OS uses one design: the classic, Notion-style layout (sidebar, tables, properties). Its tokens live in `src/styles/direction-1.css`, and the full spec, component guide and a visual showcase live in [`.claude/skills/spot-os-design`](.claude/skills/spot-os-design/SKILL.md). The earlier explorations ("Chunks" and "Playful") are kept on the `direction-2` and `direction-3` branches.
 
 ---
 
